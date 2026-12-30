@@ -1,0 +1,30 @@
+# Reference systemd unit: run the sd-server container as a service on the DGX Spark.
+#
+# Easiest: run ./deploy/install-service.sh, which fills in User/WorkingDirectory for your
+# checkout and installs this unit for you.
+#
+# Manual install:
+#   sudo cp deploy/qwen-image-sdcpp.service.example /etc/systemd/system/qwen-image-sdcpp.service
+#   sudo nano /etc/systemd/system/qwen-image-sdcpp.service   # set User= and the repo path
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now qwen-image-sdcpp
+#   journalctl -u qwen-image-sdcpp -f
+[Unit]
+Description=Qwen-Image-2.1 Turbo on stable-diffusion.cpp sd-server (container)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Change to the Linux user that owns the repo checkout and is in the 'docker' group.
+User=CHANGE_ME
+WorkingDirectory=/home/CHANGE_ME/qwen-image-2.1-sdcpp-spark
+# --wait blocks until the container health check passes (model loaded, API answering).
+ExecStart=/usr/bin/docker compose up -d --wait --wait-timeout 900
+ExecStop=/usr/bin/docker compose down
+TimeoutStartSec=960
+
+[Install]
+WantedBy=multi-user.target

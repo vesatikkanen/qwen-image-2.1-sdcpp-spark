@@ -1,0 +1,48 @@
+# Qwen-Image-2.1 Turbo on stable-diffusion.cpp sd-server (qspark03).
+# Copy .env.example to .env (./install.sh does this and generates SDCPP_API_KEY), then:
+#   docker compose up -d --build
+services:
+  qwen-image-sdcpp:
+    build:
+      context: .
+      args:
+        CUDA_VERSION: ${CUDA_VERSION:-13.0.3}
+        CUDA_ARCHITECTURES: ${CUDA_ARCHITECTURES:-121}
+    image: qwen-image-2.1-sdcpp:latest
+    container_name: qwen-image-sdcpp
+    restart: unless-stopped
+    # NVIDIA Container Toolkit: expose the GB10 GPU to the container.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ports:
+      # Host port -> container port 8368. Change SDCPP_PUBLISH_PORT in .env if 8368 is taken.
+      - "${SDCPP_PUBLISH_PORT:-8368}:8368"
+    environment:
+      SDCPP_VARIANT: ${SDCPP_VARIANT:-turbo}
+      SDCPP_API_KEY: ${SDCPP_API_KEY:-}
+      SDCPP_EAGER_LOAD: ${SDCPP_EAGER_LOAD:-1}
+      SDCPP_ATTN_TYPE: ${SDCPP_ATTN_TYPE:-}
+      SDCPP_CONV_DIRECT: ${SDCPP_CONV_DIRECT:-}
+      SDCPP_MODEL_ARGS: ${SDCPP_MODEL_ARGS:-}
+      SDCPP_MAX_VRAM: ${SDCPP_MAX_VRAM:-}
+      SDCPP_MAX_RAM: ${SDCPP_MAX_RAM:-}
+      SDCPP_EXTRA_ARGS: ${SDCPP_EXTRA_ARGS:-}
+      SDCPP_LOG_LEVEL: ${SDCPP_LOG_LEVEL:-info}
+    volumes:
+      # Model files (read-only). Layout: diffusion_models/, text_encoders/, vae/.
+      - ${SDCPP_MODELS_DIR:-./data/models}:/models:ro
+      # sd-server scratch space (DGL workspace, output previews).
+      - ./data/runtime:/var/lib/sdcpp
+    # GET / is exempt from the API key and only answers after the startup model is loaded
+    # (--eager-load), so "healthy" means "model ready".
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8368/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 180s
+      retries: 3
