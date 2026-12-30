@@ -180,10 +180,11 @@ gateway host). To verify the link, call the gateway's MCP `get_status` tool (or 
 `tools/call` for `get_status`): `variant_backends.turbo` should report `reachable: true` with the model
 loaded, and `turbo_backend` carries the full sd-server status.
 
-`recipe` + `model_files` make the gateway send `model: {recipe, models}` with every request. That is the
-same recipe and the same files the server was started with, so the weights already loaded stay resident
-(no reload). To have the gateway omit `model` entirely and use the startup model directly, clear
-`recipe` (set it to `""`) in the gateway config.
+`recipe` + `model_files` make the gateway send `model: {recipe, models}` with every request. The first
+such request switches sd-server from its command-line startup model to the catalog recipe (same files,
+so the loaded weights are reused from the component cache); every later request with the same selection
+is a no-op. To skip even that one-time switch, set `"recipe": ""` in the gateway config: the gateway
+then omits `model` and sd-server uses the startup model directly.
 
 ## Configuration
 
